@@ -189,25 +189,35 @@
         <!-- 회원가입 폼 -->
         <form id="auth-register-form" onsubmit="handleAuthRegister(event)" class="hidden space-y-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">사용할 아이디</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">사용할 아이디 (영문 필수)</label>
             <div class="flex gap-1.5">
-              <input type="text" id="reg-id-input" oninput="checkDuplicateIdLive()" required minlength="3" placeholder="영문/숫자 3자 이상 (예: korean26)" class="flex-1 px-3.5 py-2 text-sm bg-white border border-[#dfd0be] rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input type="text" id="reg-id-input" oninput="checkDuplicateIdLive()" required minlength="3" placeholder="영문 필수 포함 3자 이상 (예: korean26)" class="flex-1 px-3.5 py-2 text-sm bg-white border border-[#dfd0be] rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
               <button type="button" onclick="checkDuplicateIdLive(true)" class="px-3 py-2 rounded-xl bg-[#efe5d8] hover:bg-[#e3d3bf] text-brand-900 text-xs font-bold shrink-0 border border-[#d6c2aa] transition">
                 중복 확인
               </button>
             </div>
             <p id="reg-id-status" class="text-[11px] font-semibold mt-1 min-h-[16px] text-slate-500">
-              영문 또는 숫자로 3자 이상 입력해 주세요.
+              영문자를 반드시 포함한 3자 이상(영문·숫자 조합)으로 입력해 주세요.
             </p>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">비밀번호</label>
-            <input type="password" id="reg-pw-input" required minlength="4" placeholder="4자 이상 입력 (대소문자 구분)" class="w-full px-3.5 py-2 text-sm bg-white border border-[#dfd0be] rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">비밀번호 (영문 필수 포함)</label>
+            <input type="password" id="reg-pw-input" oninput="validateRegisterPasswordLive()" required minlength="4" placeholder="영문자 필수 포함 4자 이상" class="w-full px-3.5 py-2 text-sm bg-white border border-[#dfd0be] rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <p id="reg-pw-status" class="text-[11px] font-semibold mt-1 min-h-[16px] text-slate-500">
+              보안을 위해 영문자를 1자 이상 반드시 포함해 주세요.
+            </p>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">계정 복구용 연동 이메일</label>
-            <input type="email" id="reg-email-input" required placeholder="예: teacher@university.ac.kr" class="w-full px-3.5 py-2 text-sm bg-white border border-[#dfd0be] rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            <p class="text-[10px] text-slate-500 mt-0.5">※ 아이디나 비밀번호를 잊어버렸을 때 본인 확인 및 재설정에 사용됩니다.</p>
+            <label class="block text-xs font-bold text-slate-700 mb-1">계정 복구용 연동 이메일 (실제 이메일 도메인 확인)</label>
+            <div class="flex gap-1.5">
+              <input type="email" id="reg-email-input" oninput="validateRegisterEmailLive()" required placeholder="예: teacher@naver.com 또는 gmail.com" class="flex-1 px-3.5 py-2 text-sm bg-white border border-[#dfd0be] rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <button type="button" onclick="validateRegisterEmailLive(true)" class="px-3 py-2 rounded-xl bg-[#efe5d8] hover:bg-[#e3d3bf] text-brand-900 text-xs font-bold shrink-0 border border-[#d6c2aa] transition">
+                이메일 확인
+              </button>
+            </div>
+            <p id="reg-email-status" class="text-[11px] font-semibold mt-1 min-h-[16px] text-slate-500">
+              naver.com, gmail.com, daum.net, kakao.com, 대학(.ac.kr) 등 실제 이메일을 입력해 주세요.
+            </p>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">내 이름 / 닉네임 (AI 멘토가 불러줄 호칭)</label>
@@ -1490,23 +1500,124 @@
 
     let isCurrentRegIdAvailable = false;
 
+    // 아이디·비밀번호 영문 필수 여부 및 실제 유효 이메일 도메인 검사 헬퍼
+    const ALLOWED_EMAIL_DOMAINS = [
+      'naver.com',
+      'gmail.com',
+      'daum.net',
+      'hanmail.net',
+      'kakao.com',
+      'nate.com',
+      'icloud.com',
+      'outlook.com',
+      'hotmail.com',
+      'yahoo.com'
+    ];
+
+    function isValidEnglishId(idStr) {
+      // 영문자(a-z, A-Z)를 최소 1자 이상 포함하고 영문·숫자·밑줄만 허용
+      return /^(?=.*[A-Za-z])[A-Za-z0-9_]{3,20}$/.test(idStr);
+    }
+
+    function isValidEnglishPassword(pwStr) {
+      // 영문자(a-z, A-Z)를 최소 1자 이상 포함하고 공백 없는 4자 이상 허용
+      return /^(?=.*[A-Za-z])\S{4,30}$/.test(pwStr);
+    }
+
+    function checkValidRealEmail(emailStr) {
+      const lower = (emailStr || '').trim().toLowerCase();
+      const basicMatch = lower.match(/^([a-z0-9._%+-]+)@([a-z0-9.-]+\.[a-z]{2,})$/);
+      if (!basicMatch) {
+        return { valid: false, reason: '올바른 이메일 주소 형식(예: id@naver.com)으로 입력해 주세요.' };
+      }
+      const localPart = basicMatch[1];
+      const domainPart = basicMatch[2];
+      if (localPart.length < 2) {
+        return { valid: false, reason: '이메일 아이디 부분을 2자 이상 정확히 입력해 주세요.' };
+      }
+      const isMajorDomain = ALLOWED_EMAIL_DOMAINS.includes(domainPart);
+      const isAcademicDomain = domainPart.endsWith('.ac.kr') || domainPart.endsWith('.edu') || domainPart.endsWith('.go.kr');
+      if (!isMajorDomain && !isAcademicDomain) {
+        return {
+          valid: false,
+          reason: `지원하지 않거나 오타가 있는 도메인(@${domainPart})입니다. naver.com, gmail.com, daum.net, kakao.com 또는 학교(.ac.kr) 이메일을 입력해 주세요.`
+        };
+      }
+      return { valid: true, reason: `✅ 유효한 이메일 계정(@${domainPart})으로 확인되었습니다.` };
+    }
+
+    function validateRegisterPasswordLive() {
+      const pwInput = document.getElementById('reg-pw-input');
+      const statusEl = document.getElementById('reg-pw-status');
+      if (!pwInput || !statusEl) return false;
+      const pw = pwInput.value;
+      if (!pw) {
+        statusEl.className = 'text-[11px] font-semibold mt-1 min-h-[16px] text-slate-500';
+        statusEl.textContent = '보안을 위해 영문자를 1자 이상 반드시 포함해 주세요.';
+        return false;
+      }
+      if (!isValidEnglishPassword(pw)) {
+        statusEl.className = 'text-[11px] font-bold mt-1 min-h-[16px] text-rose-600';
+        statusEl.textContent = '⚠️ 비밀번호에는 반드시 영문자(a~z)가 1자 이상 포함되어야 하며 4자 이상이어야 합니다.';
+        return false;
+      }
+      statusEl.className = 'text-[11px] font-bold mt-1 min-h-[16px] text-emerald-700';
+      statusEl.textContent = '✅ 영문이 포함된 안전한 비밀번호입니다.';
+      return true;
+    }
+
+    function validateRegisterEmailLive(showToastMsg = false) {
+      const emailInput = document.getElementById('reg-email-input');
+      const statusEl = document.getElementById('reg-email-status');
+      if (!emailInput || !statusEl) return false;
+      const emailVal = emailInput.value.trim().toLowerCase();
+      if (!emailVal) {
+        statusEl.className = 'text-[11px] font-semibold mt-1 min-h-[16px] text-slate-500';
+        statusEl.textContent = 'naver.com, gmail.com, daum.net, kakao.com, 대학(.ac.kr) 등 실제 이메일을 입력해 주세요.';
+        return false;
+      }
+      const check = checkValidRealEmail(emailVal);
+      if (!check.valid) {
+        statusEl.className = 'text-[11px] font-bold mt-1 min-h-[16px] text-rose-600';
+        statusEl.textContent = `⚠️ ${check.reason}`;
+        if (showToastMsg) showToast(check.reason, 'error');
+        return false;
+      }
+      const merged = getMergedAccountRegistry();
+      const alreadyUsed = Object.values(merged).some(acc => (acc.email || '').toLowerCase() === emailVal);
+      if (alreadyUsed) {
+        statusEl.className = 'text-[11px] font-bold mt-1 min-h-[16px] text-rose-600';
+        statusEl.textContent = '⚠️ 이미 다른 계정에 연동된 이메일입니다.';
+        if (showToastMsg) showToast('이미 다른 계정에 연동된 이메일입니다.', 'error');
+        return false;
+      }
+      statusEl.className = 'text-[11px] font-bold mt-1 min-h-[16px] text-emerald-700';
+      statusEl.textContent = check.reason;
+      if (showToastMsg) showToast('실제 사용 가능한 이메일 도메인으로 확인되었습니다!');
+      return true;
+    }
+
     function checkDuplicateIdLive(showToastMsg = false) {
       const inputEl = document.getElementById('reg-id-input');
       const statusEl = document.getElementById('reg-id-status');
       if (!inputEl || !statusEl) return false;
 
-      const rawId = inputEl.value.trim().toLowerCase();
+      const rawOriginal = inputEl.value.trim();
+      const rawId = rawOriginal.toLowerCase();
       if (!rawId) {
         statusEl.className = 'text-[11px] font-semibold mt-1 min-h-[16px] text-slate-500';
-        statusEl.textContent = '영문 또는 숫자로 3자 이상 입력해 주세요.';
+        statusEl.textContent = '영문자를 반드시 포함한 3자 이상(영문·숫자 조합)으로 입력해 주세요.';
         isCurrentRegIdAvailable = false;
         return false;
       }
 
-      if (rawId.length < 3 || rawId === 'guest') {
-        statusEl.className = 'text-[11px] font-semibold mt-1 min-h-[16px] text-amber-700';
-        statusEl.textContent = '⚠️ 3자 이상의 다른 아이디를 입력해 주세요.';
+      if (!isValidEnglishId(rawOriginal) || rawId === 'guest') {
+        statusEl.className = 'text-[11px] font-bold mt-1 min-h-[16px] text-rose-600';
+        statusEl.textContent = '⚠️ 아이디는 반드시 영문자를 포함해야 하며, 3~20자의 영문·숫자만 사용할 수 있습니다.';
         isCurrentRegIdAvailable = false;
+        if (showToastMsg) {
+          showToast('아이디에는 영문자가 반드시 포함되어야 합니다.', 'error');
+        }
         return false;
       }
 
@@ -1521,7 +1632,7 @@
         return false;
       } else {
         statusEl.className = 'text-[11px] font-bold mt-1 min-h-[16px] text-emerald-700';
-        statusEl.textContent = '✅ 사용 가능한 아이디입니다!';
+        statusEl.textContent = '✅ 영문 규칙을 충족한 사용 가능한 아이디입니다!';
         isCurrentRegIdAvailable = true;
         if (showToastMsg) {
           showToast('사용 가능한 아이디입니다!');
@@ -1540,18 +1651,21 @@
 
       if (!userId || !password || !email || !displayName) return;
 
-      // 가입 실행 직전 중복 여부 재검증 (로컬 + 자체 내장 계정 + 클라우드)
+      // 1) 아이디 영문 필수 & 중복 여부 재검증
       const isAvailableLocally = checkDuplicateIdLive(false);
       if (!isAvailableLocally) {
-        showToast('중복되는 아이디입니다. 다른 아이디를 입력해 주세요.', 'error');
+        showToast('아이디는 영문자를 포함한 3자 이상의 중복되지 않는 아이디여야 합니다.', 'error');
         return;
       }
 
-      // 이메일 중복 연동 확인
-      const merged = getMergedAccountRegistry();
-      const emailUsed = Object.values(merged).some(acc => (acc.email || '').toLowerCase() === email);
-      if (emailUsed) {
-        showToast('이미 다른 계정에 연동된 이메일입니다. 다른 이메일을 입력해 주세요.', 'error');
+      // 2) 비밀번호 영문 필수 포함 검증
+      if (!validateRegisterPasswordLive()) {
+        showToast('비밀번호에는 영문자를 반드시 1자 이상 포함해 주세요.', 'error');
+        return;
+      }
+
+      // 3) 실제 유효 이메일 도메인(naver.com, gmail.com 등) 및 중복 검증
+      if (!validateRegisterEmailLive(true)) {
         return;
       }
 
@@ -1702,8 +1816,8 @@
       e.preventDefault();
       if (!recoveredAccountKey) return;
       const newPw = document.getElementById('reset-new-pw-input').value;
-      if (!newPw || newPw.length < 4) {
-        showToast('새 비밀번호를 4자 이상 입력해 주세요.', 'error');
+      if (!isValidEnglishPassword(newPw)) {
+        showToast('새 비밀번호에는 영문자를 반드시 1자 이상 포함해 4자 이상 입력해 주세요.', 'error');
         return;
       }
 
